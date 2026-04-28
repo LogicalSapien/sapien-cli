@@ -1,0 +1,5 @@
+/bin/
+/dist/
+*.zip
+*.tar.gz
+coverage.out
