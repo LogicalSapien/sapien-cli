@@ -7,6 +7,9 @@ import (
 )
 
 func DataDir() string {
+	if v := strings.TrimSpace(os.Getenv("SAPIEN_DATA_DIR")); v != "" {
+		return ExpandHome(v)
+	}
 	if v := os.Getenv("XDG_DATA_HOME"); v != "" {
 		return filepath.Join(v, "sapien")
 	}

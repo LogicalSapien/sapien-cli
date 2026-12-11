@@ -18,6 +18,7 @@ type Provider struct {
 	Enabled            bool     `mapstructure:"enabled" yaml:"enabled"`
 	Command            string   `mapstructure:"command" yaml:"command"`
 	Mode               string   `mapstructure:"mode" yaml:"mode"` // pty | headless
+	InteractiveArgs    string   `mapstructure:"interactive_args" yaml:"interactive_args"`
 	HeadlessFlag       string   `mapstructure:"headless_flag" yaml:"headless_flag"`
 	RateLimitPatterns  []string `mapstructure:"rate_limit_patterns" yaml:"rate_limit_patterns"`
 	RateLimitExitCodes []int    `mapstructure:"rate_limit_exit_codes" yaml:"rate_limit_exit_codes"`
@@ -59,7 +60,8 @@ providers:
   - name: claude
     enabled: true
     command: claude
-    mode: headless
+    mode: pty
+    interactive_args: ""
     headless_flag: "--print"
     rate_limit_patterns:
       - "rate limit"
@@ -76,8 +78,9 @@ providers:
   - name: codex
     enabled: true
     command: codex
-    mode: headless
-    headless_flag: "--print"
+    mode: pty
+    interactive_args: ""
+    headless_flag: "exec"
     rate_limit_patterns:
       - "rate_limit_exceeded"
       - "quota exceeded"
@@ -89,9 +92,10 @@ providers:
 
   - name: cursor-agent
     enabled: true
-    command: cursor-agent
-    mode: headless
-    headless_flag: "--message"
+    command: agent
+    mode: pty
+    interactive_args: ""
+    headless_flag: "--print"
     rate_limit_patterns:
       - "limit reached"
       - "rate limited"
@@ -178,6 +182,8 @@ func Load() (*Root, string, error) {
 	if err := v.Unmarshal(&root); err != nil {
 		return nil, cfgPath, fmt.Errorf("parse config: %w", err)
 	}
+	migrateLegacyCursorAgent(&root)
+	migrateLegacyCodexExec(&root)
 	if root.Session.MaxHistoryExchanges <= 0 {
 		root.Session.MaxHistoryExchanges = 10
 	}
@@ -196,6 +202,44 @@ func Load() (*Root, string, error) {
 		return nil, cfgPath, err
 	}
 	return &root, cfgPath, nil
+}
+
+// migrateLegacyCodexExec upgrades older configs that used `codex --print <prompt>`.
+// Current Codex CLI expects `codex exec <prompt>` for non-interactive runs.
+func migrateLegacyCodexExec(root *Root) {
+	for i := range root.Providers {
+		p := &root.Providers[i]
+		name := strings.ToLower(strings.TrimSpace(p.Name))
+		cmd := strings.ToLower(strings.TrimSpace(p.Command))
+		if name != "codex" && cmd != "codex" {
+			continue
+		}
+		hf := strings.TrimSpace(p.HeadlessFlag)
+		if hf == "--print" {
+			p.HeadlessFlag = "exec"
+		}
+	}
+}
+
+// migrateLegacyCursorAgent upgrades older defaults: Cursor `agent` was shipped headless + --message;
+// the CLI supports interactive PTY; scripts use --print (Cursor CLI docs).
+func migrateLegacyCursorAgent(root *Root) {
+	for i := range root.Providers {
+		p := &root.Providers[i]
+		cmd := strings.ToLower(strings.TrimSpace(p.Command))
+		name := strings.ToLower(strings.TrimSpace(p.Name))
+		if name != "cursor-agent" && cmd != "agent" {
+			continue
+		}
+		if strings.ToLower(strings.TrimSpace(p.Mode)) != "headless" {
+			continue
+		}
+		p.Mode = "pty"
+		hf := strings.TrimSpace(p.HeadlessFlag)
+		if hf == "" || hf == "--message" {
+			p.HeadlessFlag = "--print"
+		}
+	}
 }
 
 func validate(root *Root) error {

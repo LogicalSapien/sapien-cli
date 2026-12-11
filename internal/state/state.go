@@ -86,7 +86,9 @@ func (s *Store) Save(r *Root) error {
 	return os.Rename(tmp, s.path)
 }
 
-func (s *Store) MarkLimited(provider string, cooldown time.Duration) error {
+// MarkLimited records a rate-limit cooldown for provider. If resetHint is non-nil and is shortly after now,
+// AvailableAt uses that time (e.g. parsed from agent text like "try again at 4:04 PM"); otherwise now+cooldown.
+func (s *Store) MarkLimited(provider string, cooldown time.Duration, resetHint *time.Time) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	r, err := s.loadLocked()
@@ -102,9 +104,23 @@ func (s *Store) MarkLimited(provider string, cooldown time.Duration) error {
 	t := now
 	e.LimitedAt = &t
 	avail := now.Add(cooldown)
-	e.AvailableAt = &avail
+	if resetHint != nil {
+		rh := resetHint.UTC()
+		if rh.After(now) && rh.Sub(now) < 8*24*time.Hour {
+			avail = rh
+		}
+	}
+	availT := avail
+	e.AvailableAt = &availT
 	r.ActiveProvider = provider
 	return s.saveLocked(r)
+}
+
+// Reset clears all cooldown bookkeeping (same as deleting state.json).
+func (s *Store) Reset() error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.saveLocked(emptyRoot())
 }
 
 func (s *Store) saveLocked(r *Root) error {
