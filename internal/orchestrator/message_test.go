@@ -13,14 +13,14 @@ import (
 func TestAllLimitedMessageFormats(t *testing.T) {
 	dir := t.TempDir()
 	st := state.NewStore(filepath.Join(dir, "state.json"))
-	if err := st.MarkLimited("alpha", 30*time.Minute); err != nil {
+	if err := st.MarkLimited("alpha", 30*time.Minute, nil); err != nil {
 		t.Fatal(err)
 	}
 	cfg := &config.Root{
 		Providers: []config.Provider{{Name: "alpha", Enabled: true}},
 	}
-	msg := allLimitedMessage(st, cfg)
-	if !strings.Contains(msg, "All providers") || !strings.Contains(msg, "alpha") {
+	msg := allLimitedMessage(st, cfg, false)
+	if !strings.Contains(msg, "All configured") || !strings.Contains(msg, "alpha") {
 		t.Fatalf("unexpected message: %s", msg)
 	}
 }

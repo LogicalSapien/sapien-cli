@@ -17,8 +17,9 @@ func (tp) Priority() int               { return 1 }
 func (tp) CooldownMinutes() int        { return 60 }
 func (tp) RateLimitPatterns() []string { return nil }
 func (tp) Available() bool             { return true }
+func (tp) SupportsInteractive() bool   { return true }
 func (tp) RunInteractive(context.Context, *session.Session) (*providers.SwitchResult, error) {
-	return nil, providers.ErrInteractiveNotPhase1
+	return &providers.SwitchResult{}, nil
 }
 func (tp) RunHeadless(context.Context, string, *session.Session) (string, *providers.SwitchResult, error) {
 	return "", nil, nil

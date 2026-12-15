@@ -45,6 +45,16 @@ type Session struct {
 	ProviderSwitches []ProviderSwitch `json:"provider_switches"`
 	ModifiedFiles    []string         `json:"modified_files,omitempty"`
 	WorkingDir       string           `json:"working_dir,omitempty"`
+	// LastCapturedQuestion is a short heuristic extract (›/❯/>) from stripped PTY stdout before the last switch (Interactive PTY).
+	LastCapturedQuestion string `json:"last_captured_question,omitempty"`
+	// CompactionSummary is distill text or raw-export payload from the prior CLI (set on quota rotation; consumed on next handoff).
+	CompactionSummary string `json:"compaction_summary,omitempty"`
+
+	// PTYStatusBarLine is a tmux-style status snapshot for in-terminal footer drawing (not persisted).
+	PTYStatusBarLine string `json:"-"`
+
+	// InteractiveSwitchTargets lists other PTY provider names for the hotkey switch menu (set each RunInteractive; not persisted).
+	InteractiveSwitchTargets []string `json:"-"`
 }
 
 func NewSession(wd string) *Session {

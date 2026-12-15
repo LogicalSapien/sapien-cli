@@ -32,6 +32,17 @@ var builtins = map[string][]string{
 	},
 }
 
+func builtinPatternsFor(name string) []string {
+	if p, ok := builtins[name]; ok {
+		return p
+	}
+	// Alias: some configs use name "cursor" with command "agent"
+	if name == "cursor" {
+		return builtins["cursor-agent"]
+	}
+	return nil
+}
+
 func mergePatterns(name string, cfg []string) []string {
 	seen := map[string]struct{}{}
 	var out []string
@@ -45,7 +56,7 @@ func mergePatterns(name string, cfg []string) []string {
 		seen[s] = struct{}{}
 		out = append(out, s)
 	}
-	for _, p := range builtins[name] {
+	for _, p := range builtinPatternsFor(name) {
 		add(p)
 	}
 	for _, p := range cfg {

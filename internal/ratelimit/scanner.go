@@ -1,7 +1,10 @@
 package ratelimit
 
 import (
+	"os"
 	"regexp"
+	"strconv"
+	"strings"
 	"sync"
 
 	"github.com/acarl005/stripansi"
@@ -30,13 +33,36 @@ func CompilePatterns(raw []string) ([]*regexp.Regexp, error) {
 	return out, nil
 }
 
+// defaultScannerTailBytes is larger than the historic 4096-byte window so nested TUIs
+// (Ink/blessed etc.) can redraw heavily after a quota line without scrolling the phrase
+// out of the retained tail before we pattern-match.
+const defaultScannerTailBytes = 65536
+
+func scannerTailBytes() int {
+	const hardMin = 4096
+	const hardMax = 262144
+	s := strings.TrimSpace(os.Getenv("SAPIEN_RATELIMIT_TAIL_BYTES"))
+	if s == "" {
+		return defaultScannerTailBytes
+	}
+	n, err := strconv.Atoi(s)
+	if err != nil || n < hardMin {
+		return defaultScannerTailBytes
+	}
+	if n > hardMax {
+		return hardMax
+	}
+	return n
+}
+
 func (s *Scanner) Feed(data []byte) bool {
 	clean := stripansi.Strip(string(data))
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.buf = append(s.buf, []byte(clean)...)
-	if len(s.buf) > 4096 {
-		s.buf = s.buf[len(s.buf)-4096:]
+	max := scannerTailBytes()
+	if len(s.buf) > max {
+		s.buf = s.buf[len(s.buf)-max:]
 	}
 	for _, pat := range s.patterns {
 		if pat.Match(s.buf) {

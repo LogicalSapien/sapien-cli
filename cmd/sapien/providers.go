@@ -29,7 +29,7 @@ var providersListCmd = &cobra.Command{
 			def := findProvider(cfg, p.Name())
 			mode := def.Mode
 			if mode == "" {
-				mode = "headless"
+				mode = "pty"
 			}
 			en := "true"
 			if !p.Enabled() {
@@ -44,7 +44,7 @@ var providersListCmd = &cobra.Command{
 			}
 			mode := def.Mode
 			if mode == "" {
-				mode = "headless"
+				mode = "pty"
 			}
 			fmt.Printf("%-14s %-9s %-10d %-8s\n", def.Name, "false", def.Priority, mode)
 		}
